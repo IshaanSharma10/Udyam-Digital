@@ -84,7 +84,7 @@ cd frontend && npx playwright test         # 3 end-to-end tests
 
 `make test` runs both (starts the backend for the duration of the Playwright run).
 
-## Deploying (free tier)
+## Deploying (free tier, no credit card)
 
 The backend needs Tesseract OCR and OpenCV's native libs installed on the OS, so it needs a
 Docker-capable host rather than a plain Python buildpack. Ollama is not hosted in production - the
@@ -93,38 +93,34 @@ which is exactly the mode it runs in here. Multi-language support is unaffected 
 table, not LLM-generated); only free-text understanding and the plain-language quote explanation
 lose their optional AI enhancement.
 
-**Backend -> [Fly.io](https://fly.io) (free allowance):**
+(Fly.io was considered but is no longer genuinely free - it requires a credit card and bills $5/mo
+after a short trial. Render's free web service tier needs no card and still supports Docker.)
 
-```bash
-# one-time: https://fly.io/docs/flyctl/install/, then:
-fly auth login
-cd backend
-fly launch --no-deploy   # picks up backend/fly.toml; choose a unique app name if prompted
-fly secrets set STAFF_USERNAME=staff STAFF_PASSWORD=<pick-a-real-password>
-fly deploy
-```
+**Backend -> [Render](https://render.com) (free, no card):**
 
-Note the deployed URL (`https://<your-app>.fly.dev`).
+1. Sign up at render.com (GitHub login is fine, no card required for the free tier).
+2. New -> Web Service -> connect this repo -> set the **root directory to `backend`** (Render then
+   picks up `backend/render.yaml` and `backend/Dockerfile` automatically).
+3. In the service's Environment tab, set `STAFF_USERNAME` and `STAFF_PASSWORD` to real values
+   (`render.yaml` deliberately leaves them blank/`sync: false` so they're never committed).
+4. Deploy. Note the resulting URL (`https://<your-service>.onrender.com`). The free tier spins
+   down after 15 minutes idle - the first request after a quiet period takes ~30-60s to wake up.
 
-**Frontend -> [Vercel](https://vercel.com) (free tier):**
+**Frontend -> [Vercel](https://vercel.com) (free tier, no card for a personal project):**
 
 ```bash
 cd frontend
 npx vercel          # first run links/creates the project
 ```
 
-In the Vercel project's dashboard, set the environment variable `VITE_API_BASE` to the Fly.io URL
+In the Vercel project's dashboard, set the environment variable `VITE_API_BASE` to the Render URL
 above, then redeploy (`npx vercel --prod`) so the build picks it up.
 
-**Then point the backend's CORS at the deployed frontend:**
+**Then point the backend's CORS at the deployed frontend** - back in Render's Environment tab, set
+`ALLOWED_ORIGINS` to `https://<your-vercel-app>.vercel.app` and redeploy.
 
-```bash
-cd backend
-fly secrets set ALLOWED_ORIGINS=https://<your-vercel-app>.vercel.app
-```
-
-Order/consent data is not persisted across restarts on the free tier (no volume is configured) -
-fine for a demo; see `ARCHITECTURE.md` if you later want to add a small free Postgres instead.
+Order/consent data is not persisted across restarts on the free tier (ephemeral filesystem) - fine
+for a demo; see `ARCHITECTURE.md` if you later want to add a small free Postgres instead.
 
 ## A 3-minute demo walkthrough
 

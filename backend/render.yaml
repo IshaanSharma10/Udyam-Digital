@@ -1,0 +1,19 @@
+# Render.com blueprint - a genuinely free, no-credit-card web service that still supports Docker
+# (needed for Tesseract OCR + OpenCV's native libs; see backend/Dockerfile). Free services have an
+# ephemeral filesystem and spin down after 15 minutes idle - fine for a demo, see README.md.
+services:
+  - type: web
+    name: udyam-digital-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    envVars:
+      - key: PORT
+        value: 8080
+      - key: STAFF_USERNAME
+        sync: false
+      - key: STAFF_PASSWORD
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
