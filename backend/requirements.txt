@@ -1,0 +1,13 @@
+fastapi
+uvicorn[standard]
+pydantic
+pandas
+numpy
+scikit-learn
+rapidfuzz
+pytesseract
+opencv-python-headless
+pytest
+httpx
+python-multipart
+python-dotenv

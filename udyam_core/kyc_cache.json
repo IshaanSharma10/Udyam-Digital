@@ -1,0 +1,283 @@
+{
+ "saved": "2026-11-16T05:57:23",
+ "results": [
+  {
+   "app": "K01",
+   "verdict": "REJECT",
+   "findings": [
+    [
+     "reject",
+     "gstin_status",
+     "GSTIN 37IH********1ZS is CANCELLED in the registry; cannot be used for KYC"
+    ],
+    [
+     "review",
+     "udyam_blank",
+     "Udyam certificate has no registration number (blank or illegible)"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K02",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "deskewed",
+     "gst certificate was tilted 7.0 degrees and straightened before reading"
+    ],
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 19EO********1ZL verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************330 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K03",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 27XU********1ZP verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************696 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K04",
+   "verdict": "NEEDS REVIEW",
+   "findings": [
+    [
+     "review",
+     "unreadable",
+     "gst certificate is too blurry to read (sharpness 1); ask the owner to re-upload a clear photo"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************836 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K05",
+   "verdict": "NEEDS REVIEW",
+   "findings": [
+    [
+     "review",
+     "missing_doc",
+     "udyam certificate not provided"
+    ],
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 32TZ********1Z1 verified: active (exact)"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K06",
+   "verdict": "NEEDS REVIEW",
+   "findings": [
+    [
+     "review",
+     "gstin_mismatch",
+     "GSTIN on the certificate (08YK********1ZO) does not match the registry; it also fails the checksum. Closest record 08YK********1ZO (Active). Ask the owner to confirm the number"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************157 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K07",
+   "verdict": "NEEDS REVIEW",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 07CP********1ZT verified: active (matched despite OCR noise)"
+    ],
+    [
+     "review",
+     "name_conflict",
+     "Legal name says Prop. 'Shri Physio Clinic' but trade name is 'Neelgiri Physio Clinic'"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************547 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K08",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 24XO********1Z3 verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************445 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K09",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 37LD********1ZB verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************562 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K10",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 27QH********1ZL verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************141 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K11",
+   "verdict": "REJECT",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 03KG********1ZZ verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************478 verified"
+    ],
+    [
+     "reject",
+     "stale_address_proof",
+     "Address proof is 257 days old (limit 90 days)"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  },
+  {
+   "app": "K12",
+   "verdict": "PASS",
+   "findings": [
+    [
+     "info",
+     "gstin_ok",
+     "GSTIN 37NB********1ZU verified: active (exact)"
+    ],
+    [
+     "info",
+     "udyam_ok",
+     "Udyam UDYA************772 verified"
+    ]
+   ],
+   "docs_read": [
+    "gst_certificate",
+    "udyam_certificate",
+    "signatory_id",
+    "address_proof"
+   ]
+  }
+ ]
+}
