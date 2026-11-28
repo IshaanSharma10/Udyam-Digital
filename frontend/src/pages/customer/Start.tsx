@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useJourney } from "../../journey/JourneyContext";
 import { getQuote, publicStats } from "../../api/endpoints";
 import { money } from "../../format";
-import type { Profile, Quote } from "../../api/types";
+import CountUp from "../../components/CountUp";
+import HeroQuotePreview from "../../components/HeroQuotePreview";
+import type { Profile, Quote, PublicStats } from "../../api/types";
 
 interface PersonaDef {
   label: string;
@@ -60,13 +62,28 @@ const STEPS = [
   ["Tracker", "Watch it go live"],
 ];
 
-interface StatItem { label: string; value: string }
-
 export default function Start() {
   const nav = useNavigate();
   const { setAnswers, setProfile, setQuote, reset } = useJourney();
   const [quotes, setQuotes] = useState<Record<string, Quote | null>>({});
-  const [stats, setStats] = useState<StatItem[] | null>(null);
+  const [stats, setStats] = useState<PublicStats | null>(null);
+  const [navScrolled, setNavScrolled] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const onScroll = () => setNavScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const handleCardMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width - 0.5;
+    const py = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ x: py * -8, y: px * 8 });
+  };
+  const resetTilt = () => setTilt({ x: 0, y: 0 });
 
   useEffect(() => {
     PERSONAS.forEach((p) => {
@@ -74,16 +91,7 @@ export default function Start() {
         .then((q) => setQuotes((s) => ({ ...s, [p.label]: q })))
         .catch(() => setQuotes((s) => ({ ...s, [p.label]: null })));
     });
-    publicStats()
-      .then((d) => {
-        setStats([
-          { label: "leads analysed", value: d.leads_analysed.toLocaleString() },
-          { label: "activated last quarter", value: d.activated_last_quarter.toLocaleString() },
-          { label: "activation rate", value: `${d.activation_rate_pct}%` },
-          { label: "blended cost / lead", value: money(d.blended_cost_per_lead) },
-        ]);
-      })
-      .catch(() => setStats(null));
+    publicStats().then(setStats).catch(() => setStats(null));
   }, []);
 
   const startFresh = () => {
@@ -105,7 +113,7 @@ export default function Start() {
 
   return (
     <div>
-      <nav className="site-nav">
+      <nav className={`site-nav ${navScrolled ? "scrolled" : ""}`}>
         <div className="site-nav-inner">
           <div className="row" style={{ gap: 8 }}>
             <div style={{ width: 10, height: 10, borderRadius: 3, background: "var(--red)" }} />
@@ -114,6 +122,7 @@ export default function Start() {
           <div className="nav-links">
             <a href="#plans" className="nav-anchor">Plans</a>
             <a href="#how" className="nav-anchor">How it works</a>
+            <Link to="/business/login">My business</Link>
             <Link to="/staff/leads">Staff</Link>
             <button className="btn btn-primary" style={{ padding: "8px 16px", fontSize: 14 }} onClick={startFresh}>
               Get started
@@ -122,71 +131,112 @@ export default function Start() {
         </div>
       </nav>
 
-      <section className="section" style={{ paddingBottom: 24 }}>
-        <div className="container" style={{ textAlign: "center", maxWidth: 720 }}>
-          <motion.h1
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            style={{ fontSize: 40, lineHeight: 1.15, margin: "0 0 14px" }}
-          >
-            A connectivity &amp; digital plan, priced live for your business
-          </motion.h1>
-          <p className="muted" style={{ fontSize: 17, margin: "0 auto 28px", maxWidth: 560 }}>
-            Answer a few questions and a rule-based advisor builds a bundle from our real catalogue.
-            Every price, eligibility rule and KYC check comes straight from the pricing engine.
-          </p>
+      <section className="section hero-section" style={{ paddingBottom: 24 }}>
+        <div className="hero-bg-glow" />
+        <div className="container hero-grid">
+          <div>
+            <motion.h1
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              style={{ fontSize: 44, lineHeight: 1.12, margin: "0 0 14px" }}
+            >
+              A connectivity &amp; digital plan, <span className="gradient-text">priced live</span> for your business
+            </motion.h1>
+            <motion.p
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05 }}
+              className="muted"
+              style={{ fontSize: 17, margin: "0 0 28px", maxWidth: 520 }}
+            >
+              Answer a few questions and a rule-based advisor builds a bundle from our real catalogue.
+              Every price, eligibility rule and KYC check comes straight from the pricing engine.
+            </motion.p>
 
-          <motion.button
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="btn btn-primary"
-            style={{ padding: "16px 32px", fontSize: 17, marginBottom: 10 }}
-            onClick={() => nav("/full-story")}
-          >
-            Start with your GST number &rarr;
-          </motion.button>
-          <p className="muted" style={{ fontSize: 13, marginTop: 0, marginBottom: 20 }}>
-            One number, your whole business story &mdash; details, bundle and KYC head start, in seconds.
-          </p>
+            <motion.button
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="btn btn-primary btn-shine"
+              style={{ padding: "16px 32px", fontSize: 17, marginBottom: 10 }}
+              onClick={() => nav("/full-story")}
+            >
+              Start with your GST number <span className="cta-arrow">&rarr;</span>
+            </motion.button>
+            <p className="muted" style={{ fontSize: 13, marginTop: 0, marginBottom: 20 }}>
+              One number, your whole business story &mdash; details, bundle and KYC head start, in seconds.
+            </p>
+
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.15 }}
+              className="row"
+              style={{ gap: 16 }}
+            >
+              <button className="btn btn-secondary" style={{ padding: "12px 22px", fontSize: 15 }} onClick={startFresh}>
+                Or answer a few questions instead
+              </button>
+              <a href="#plans" className="btn btn-ghost" style={{ padding: "12px 22px", fontSize: 15 }}>
+                See plans
+              </a>
+            </motion.div>
+            <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>Takes about 90 seconds &middot; no account needed to see a quote</p>
+          </div>
 
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="row"
-            style={{ justifyContent: "center", gap: 16 }}
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2, duration: 0.5 }}
           >
-            <button className="btn btn-secondary" style={{ padding: "12px 22px", fontSize: 15 }} onClick={startFresh}>
-              Or answer a few questions instead
-            </button>
-            <a href="#plans" className="btn btn-ghost" style={{ padding: "12px 22px", fontSize: 15 }}>
-              See plans
-            </a>
+            <div
+              onMouseMove={handleCardMouseMove}
+              onMouseLeave={resetTilt}
+              style={{
+                transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+                transition: "transform 120ms ease",
+              }}
+            >
+              <HeroQuotePreview
+                entries={[
+                  { label: "Clinic, 6 staff, tier 1", quote: quotes[PERSONAS[0].label] ?? null },
+                  { label: "Kirana store, no GSTIN", quote: quotes[PERSONAS[1].label] ?? null },
+                  { label: "Restaurant chain, 5 stores", quote: quotes[PERSONAS[2].label] ?? null },
+                  { label: "Auto-parts factory", quote: quotes[PERSONAS[3].label] ?? null },
+                ]}
+              />
+            </div>
           </motion.div>
-          <p className="muted" style={{ fontSize: 13, marginTop: 14 }}>Takes about 90 seconds &middot; no account needed to see a quote</p>
         </div>
       </section>
 
       <section className="section-tight">
         <div className="container">
-          <div
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.4 }}
+            transition={{ duration: 0.45 }}
             className="card card-lg"
             style={{
               background: "var(--near-black)", color: "#fff",
               display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 24,
             }}
           >
-            {(stats ?? [
-              { label: "leads analysed", value: "—" },
-              { label: "activated last quarter", value: "—" },
-              { label: "activation rate", value: "—" },
-              { label: "blended cost / lead", value: "—" },
-            ]).map((s) => (
+            {[
+              { label: "leads analysed", value: stats?.leads_analysed, format: (n: number) => Math.round(n).toLocaleString() },
+              { label: "activated last quarter", value: stats?.activated_last_quarter, format: (n: number) => Math.round(n).toLocaleString() },
+              { label: "activation rate", value: stats?.activation_rate_pct, format: (n: number) => `${n.toFixed(1)}%` },
+              { label: "blended cost / lead", value: stats?.blended_cost_per_lead, format: money },
+            ].map((s) => (
               <div key={s.label}>
-                <div className="tabular" style={{ fontSize: 26, fontWeight: 700, color: stats ? "#fff" : "#55575c" }}>{s.value}</div>
+                <div className="tabular" style={{ fontSize: 28, fontWeight: 700, color: stats ? "#fff" : "#55575c" }}>
+                  {stats && s.value !== undefined ? <CountUp value={s.value} format={s.format} /> : "—"}
+                </div>
                 <div style={{ fontSize: 13, color: "#9a9ca1", marginTop: 2 }}>{s.label}</div>
               </div>
             ))}
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -202,9 +252,10 @@ export default function Start() {
               return (
                 <motion.div
                   key={p.label}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.05 * i }}
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ delay: 0.06 * i, duration: 0.4 }}
                   className="card card-lg plan-card"
                 >
                   <div>
@@ -252,11 +303,18 @@ export default function Start() {
           </div>
           <div className="steps-row">
             {STEPS.map(([title, desc], i) => (
-              <div key={title} className="step-item">
+              <motion.div
+                key={title}
+                className="step-item"
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.5 }}
+                transition={{ delay: 0.08 * i, duration: 0.4 }}
+              >
                 <div className="step-num">{i + 1}</div>
                 <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
                 <div className="muted" style={{ fontSize: 12 }}>{desc}</div>
-              </div>
+              </motion.div>
             ))}
           </div>
         </div>

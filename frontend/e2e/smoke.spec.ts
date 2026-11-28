@@ -14,6 +14,7 @@ test("clinic persona walks end to end to activation", async ({ page }) => {
   await page.getByRole("button", { name: "I consent" }).click();
   await expect(page.getByText("Consent recorded")).toBeVisible();
 
+  await page.getByRole("button", { name: "Demo tools" }).click();
   await page.selectOption("select", "K02");
   await page.getByRole("button", { name: "Re-run live" }).click();
   await expect(page.getByRole("button", { name: "Get combined verdict" })).toBeVisible({ timeout: 30000 });

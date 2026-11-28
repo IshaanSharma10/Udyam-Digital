@@ -7,6 +7,8 @@ import Quote from "./pages/customer/Quote";
 import ConsentKyc from "./pages/customer/ConsentKyc";
 import Checkout from "./pages/customer/Checkout";
 import Tracker from "./pages/customer/Tracker";
+import BusinessLogin from "./pages/customer/BusinessLogin";
+import BusinessDashboard from "./pages/customer/BusinessDashboard";
 import StaffLayout from "./pages/staff/StaffLayout";
 import BackOffice from "./pages/staff/BackOffice";
 import PausedOrders from "./pages/staff/PausedOrders";
@@ -24,6 +26,8 @@ export default function App() {
         <Route path="/kyc" element={<ConsentKyc />} />
         <Route path="/checkout" element={<Checkout />} />
         <Route path="/tracker" element={<Tracker />} />
+        <Route path="/business/login" element={<BusinessLogin />} />
+        <Route path="/business/:gstin" element={<BusinessDashboard />} />
 
         <Route path="/staff" element={<StaffLayout />}>
           <Route path="leads" element={<BackOffice />} />

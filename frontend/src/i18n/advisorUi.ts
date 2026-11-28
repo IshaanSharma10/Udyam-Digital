@@ -4,16 +4,14 @@
 // they get the same "small, fixed set, translate once, serve instantly" treatment rather than
 // depending on a live LLM call.
 export type UiKey =
-  | "heading" | "subheading" | "speak" | "listening" | "orTypeOwn" | "useThisAnswer"
+  | "heading" | "subheading" | "orTypeOwn" | "useThisAnswer"
   | "exactNumber" | "useThisNumber" | "numberHint" | "cityPlaceholder" | "tier1" | "tier2"
   | "continueLabel" | "orDescribe" | "noneForNow" | "budgetPlaceholder" | "useThisBudget"
-  | "thanksMsg" | "seeMyQuote" | "voiceUnsupported";
+  | "thanksMsg" | "seeMyQuote" | "detectedLanguage";
 
 const EN: Record<UiKey, string> = {
   heading: "Let's find the right plan for your business",
   subheading: "Rule-based advisor — answers map directly to pricing, nothing here is guessed by an AI.",
-  speak: "\u{1F3A4} Speak your answer",
-  listening: "Listening... tap to stop",
   orTypeOwn: "Or type your own answer",
   useThisAnswer: "Use this answer",
   exactNumber: "Exact number",
@@ -29,7 +27,7 @@ const EN: Record<UiKey, string> = {
   useThisBudget: "Use this budget",
   thanksMsg: "Thanks! I've put together your recommendation.",
   seeMyQuote: "See my quote",
-  voiceUnsupported: "Voice input isn't supported in this browser. Please type your answer instead.",
+  detectedLanguage: "Switched to",
 };
 
 export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
@@ -37,8 +35,6 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
   hi: {
     heading: "आपके व्यवसाय के लिए सही योजना खोजते हैं",
     subheading: "नियम-आधारित सलाहकार — उत्तर सीधे मूल्य-निर्धारण से जुड़े हैं, यहाँ कुछ भी AI द्वारा अनुमानित नहीं है।",
-    speak: "\u{1F3A4} बोलकर उत्तर दें",
-    listening: "सुन रहा हूँ... रोकने के लिए टैप करें",
     orTypeOwn: "या अपना उत्तर टाइप करें",
     useThisAnswer: "यह उत्तर उपयोग करें",
     exactNumber: "सटीक संख्या",
@@ -54,13 +50,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "यह बजट उपयोग करें",
     thanksMsg: "धन्यवाद! मैंने आपकी सिफारिश तैयार कर दी है।",
     seeMyQuote: "मेरा कोटेशन देखें",
-    voiceUnsupported: "इस ब्राउज़र में वॉयस इनपुट समर्थित नहीं है। कृपया अपना उत्तर टाइप करें।",
+    detectedLanguage: "भाषा बदली गई:",
   },
   pa: {
     heading: "ਤੁਹਾਡੇ ਕਾਰੋਬਾਰ ਲਈ ਸਹੀ ਯੋਜਨਾ ਲੱਭਦੇ ਹਾਂ",
     subheading: "ਨਿਯਮ-ਅਧਾਰਤ ਸਲਾਹਕਾਰ — ਜਵਾਬ ਸਿੱਧੇ ਕੀਮਤ ਨਾਲ ਜੁੜੇ ਹਨ, ਇੱਥੇ ਕੁਝ ਵੀ AI ਦੁਆਰਾ ਅੰਦਾਜ਼ਾ ਨਹੀਂ ਲਗਾਇਆ ਗਿਆ।",
-    speak: "\u{1F3A4} ਬੋਲ ਕੇ ਜਵਾਬ ਦਿਓ",
-    listening: "ਸੁਣ ਰਿਹਾ ਹਾਂ... ਰੋਕਣ ਲਈ ਟੈਪ ਕਰੋ",
     orTypeOwn: "ਜਾਂ ਆਪਣਾ ਜਵਾਬ ਟਾਈਪ ਕਰੋ",
     useThisAnswer: "ਇਹ ਜਵਾਬ ਵਰਤੋ",
     exactNumber: "ਸਹੀ ਨੰਬਰ",
@@ -76,13 +70,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "ਇਹ ਬਜਟ ਵਰਤੋ",
     thanksMsg: "ਧੰਨਵਾਦ! ਮੈਂ ਤੁਹਾਡੀ ਸਿਫ਼ਾਰਸ਼ ਤਿਆਰ ਕਰ ਦਿੱਤੀ ਹੈ।",
     seeMyQuote: "ਮੇਰਾ ਕੋਟੇਸ਼ਨ ਵੇਖੋ",
-    voiceUnsupported: "ਇਸ ਬ੍ਰਾਊਜ਼ਰ ਵਿੱਚ ਵੌਇਸ ਇਨਪੁੱਟ ਸਮਰਥਿਤ ਨਹੀਂ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣਾ ਜਵਾਬ ਟਾਈਪ ਕਰੋ।",
+    detectedLanguage: "ਭਾਸ਼ਾ ਬਦਲੀ ਗਈ:",
   },
   mr: {
     heading: "तुमच्या व्यवसायासाठी योग्य योजना शोधूया",
     subheading: "नियम-आधारित सल्लागार — उत्तरे थेट किंमतीशी जोडलेली आहेत, इथे काहीही AI ने अंदाजलेले नाही.",
-    speak: "\u{1F3A4} बोलून उत्तर द्या",
-    listening: "ऐकत आहे... थांबवण्यासाठी टॅप करा",
     orTypeOwn: "किंवा तुमचे स्वतःचे उत्तर टाइप करा",
     useThisAnswer: "हे उत्तर वापरा",
     exactNumber: "अचूक संख्या",
@@ -98,13 +90,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "हे बजेट वापरा",
     thanksMsg: "धन्यवाद! मी तुमची शिफारस तयार केली आहे.",
     seeMyQuote: "माझे कोटेशन पहा",
-    voiceUnsupported: "या ब्राउझरमध्ये व्हॉइस इनपुट समर्थित नाही. कृपया तुमचे उत्तर टाइप करा.",
+    detectedLanguage: "भाषा बदलली:",
   },
   gu: {
     heading: "તમારા વ્યવસાય માટે યોગ્ય યોજના શોધીએ",
     subheading: "નિયમ-આધારિત સલાહકાર — જવાબો સીધા કિંમત સાથે જોડાયેલા છે, અહીં કંઈ પણ AI દ્વારા અનુમાનિત નથી.",
-    speak: "\u{1F3A4} બોલીને જવાબ આપો",
-    listening: "સાંભળી રહ્યો છું... રોકવા માટે ટેપ કરો",
     orTypeOwn: "અથવા તમારો પોતાનો જવાબ ટાઈપ કરો",
     useThisAnswer: "આ જવાબ વાપરો",
     exactNumber: "ચોક્કસ સંખ્યા",
@@ -120,13 +110,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "આ બજેટ વાપરો",
     thanksMsg: "આભાર! મેં તમારી ભલામણ તૈયાર કરી છે.",
     seeMyQuote: "મારું ક્વોટેશન જુઓ",
-    voiceUnsupported: "આ બ્રાઉઝરમાં વોઇસ ઇનપુટ સપોર્ટેડ નથી. કૃપા કરીને તમારો જવાબ ટાઈપ કરો.",
+    detectedLanguage: "ભાષા બદલાઈ:",
   },
   bn: {
     heading: "আপনার ব্যবসার জন্য সঠিক পরিকল্পনা খুঁজি",
     subheading: "নিয়ম-ভিত্তিক উপদেষ্টা — উত্তরগুলি সরাসরি মূল্যের সাথে যুক্ত, এখানে কিছুই AI দ্বারা অনুমান করা হয় না।",
-    speak: "\u{1F3A4} বলে উত্তর দিন",
-    listening: "শুনছি... থামাতে ট্যাপ করুন",
     orTypeOwn: "অথবা আপনার নিজের উত্তর টাইপ করুন",
     useThisAnswer: "এই উত্তর ব্যবহার করুন",
     exactNumber: "সঠিক সংখ্যা",
@@ -142,13 +130,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "এই বাজেট ব্যবহার করুন",
     thanksMsg: "ধন্যবাদ! আমি আপনার সুপারিশ তৈরি করেছি।",
     seeMyQuote: "আমার কোটেশন দেখুন",
-    voiceUnsupported: "এই ব্রাউজারে ভয়েস ইনপুট সমর্থিত নয়। অনুগ্রহ করে আপনার উত্তর টাইপ করুন।",
+    detectedLanguage: "ভাষা পরিবর্তিত হয়েছে:",
   },
   ta: {
     heading: "உங்கள் வணிகத்திற்கான சரியான திட்டத்தைக் கண்டறிவோம்",
     subheading: "விதி அடிப்படையிலான ஆலோசகர் — பதில்கள் நேரடியாக விலையுடன் தொடர்புடையவை, இங்கு எதுவும் AI ஆல் யூகிக்கப்படவில்லை.",
-    speak: "\u{1F3A4} பேசி பதிலளிக்கவும்",
-    listening: "கேட்கிறேன்... நிறுத்த தட்டவும்",
     orTypeOwn: "அல்லது உங்கள் சொந்த பதிலை தட்டச்சு செய்யவும்",
     useThisAnswer: "இந்த பதிலைப் பயன்படுத்தவும்",
     exactNumber: "சரியான எண்",
@@ -164,13 +150,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "இந்த பட்ஜெட்டைப் பயன்படுத்தவும்",
     thanksMsg: "நன்றி! நான் உங்கள் பரிந்துரையைத் தயார் செய்துள்ளேன்.",
     seeMyQuote: "எனது மேற்கோளைப் பார்க்கவும்",
-    voiceUnsupported: "இந்த உலாவியில் குரல் உள்ளீடு ஆதரிக்கப்படவில்லை. தயவுசெய்து உங்கள் பதிலை தட்டச்சு செய்யவும்.",
+    detectedLanguage: "மொழி மாற்றப்பட்டது:",
   },
   te: {
     heading: "మీ వ్యాపారానికి సరైన ప్రణాళికను కనుగొందాం",
     subheading: "నియమ-ఆధారిత సలహాదారు — సమాధానాలు నేరుగా ధరతో అనుసంధానించబడి ఉంటాయి, ఇక్కడ ఏదీ AI ద్వారా ఊహించబడదు.",
-    speak: "\u{1F3A4} మాట్లాడి సమాధానం ఇవ్వండి",
-    listening: "వింటున్నాను... ఆపడానికి నొక్కండి",
     orTypeOwn: "లేదా మీ స్వంత సమాధానాన్ని టైప్ చేయండి",
     useThisAnswer: "ఈ సమాధానాన్ని ఉపయోగించండి",
     exactNumber: "ఖచ్చితమైన సంఖ్య",
@@ -186,13 +170,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "ఈ బడ్జెట్‌ను ఉపయోగించండి",
     thanksMsg: "ధన్యవాదాలు! నేను మీ సిఫార్సును సిద్ధం చేశాను.",
     seeMyQuote: "నా కోట్ చూడండి",
-    voiceUnsupported: "ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ మద్దతు లేదు. దయచేసి మీ సమాధానాన్ని టైప్ చేయండి.",
+    detectedLanguage: "భాష మార్చబడింది:",
   },
   kn: {
     heading: "ನಿಮ್ಮ ವ್ಯಾಪಾರಕ್ಕೆ ಸರಿಯಾದ ಯೋಜನೆಯನ್ನು ಕಂಡುಹಿಡಿಯೋಣ",
     subheading: "ನಿಯಮ-ಆಧಾರಿತ ಸಲಹೆಗಾರ — ಉತ್ತರಗಳು ನೇರವಾಗಿ ಬೆಲೆಗೆ ಸಂಬಂಧಿಸಿವೆ, ಇಲ್ಲಿ ಯಾವುದನ್ನೂ AI ಊಹಿಸುವುದಿಲ್ಲ.",
-    speak: "\u{1F3A4} ಮಾತನಾಡಿ ಉತ್ತರಿಸಿ",
-    listening: "ಕೇಳುತ್ತಿದ್ದೇನೆ... ನಿಲ್ಲಿಸಲು ಟ್ಯಾಪ್ ಮಾಡಿ",
     orTypeOwn: "ಅಥವಾ ನಿಮ್ಮ ಸ್ವಂತ ಉತ್ತರವನ್ನು ಟೈಪ್ ಮಾಡಿ",
     useThisAnswer: "ಈ ಉತ್ತರವನ್ನು ಬಳಸಿ",
     exactNumber: "ನಿಖರವಾದ ಸಂಖ್ಯೆ",
@@ -208,13 +190,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "ಈ ಬಜೆಟ್ ಬಳಸಿ",
     thanksMsg: "ಧನ್ಯವಾದಗಳು! ನಾನು ನಿಮ್ಮ ಶಿಫಾರಸನ್ನು ಸಿದ್ಧಪಡಿಸಿದ್ದೇನೆ.",
     seeMyQuote: "ನನ್ನ ಕೋಟ್ ನೋಡಿ",
-    voiceUnsupported: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಧ್ವನಿ ಇನ್‌ಪುಟ್ ಬೆಂಬಲಿತವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಟೈಪ್ ಮಾಡಿ.",
+    detectedLanguage: "ಭಾಷೆ ಬದಲಾಯಿಸಲಾಗಿದೆ:",
   },
   ml: {
     heading: "നിങ്ങളുടെ ബിസിനസ്സിന് ശരിയായ പ്ലാൻ കണ്ടെത്താം",
     subheading: "നിയമ-അധിഷ്ഠിത ഉപദേഷ്ടാവ് — ഉത്തരങ്ങൾ നേരിട്ട് വിലയുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു, ഇവിടെ ഒന്നും AI ഊഹിക്കുന്നില്ല.",
-    speak: "\u{1F3A4} സംസാരിച്ച് ഉത്തരം നൽകുക",
-    listening: "കേൾക്കുന്നു... നിർത്താൻ ടാപ്പ് ചെയ്യുക",
     orTypeOwn: "അല്ലെങ്കിൽ നിങ്ങളുടെ സ്വന്തം ഉത്തരം ടൈപ്പ് ചെയ്യുക",
     useThisAnswer: "ഈ ഉത്തരം ഉപയോഗിക്കുക",
     exactNumber: "കൃത്യമായ സംഖ്യ",
@@ -230,13 +210,11 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "ഈ ബജറ്റ് ഉപയോഗിക്കുക",
     thanksMsg: "നന്ദി! ഞാൻ നിങ്ങളുടെ ശുപാർശ തയ്യാറാക്കിയിട്ടുണ്ട്.",
     seeMyQuote: "എന്റെ ക്വോട്ട് കാണുക",
-    voiceUnsupported: "ഈ ബ്രൗസറിൽ വോയ്സ് ഇൻപുട്ട് പിന്തുണയ്‌ക്കുന്നില്ല. ദയവായി നിങ്ങളുടെ ഉത്തരം ടൈപ്പ് ചെയ്യുക.",
+    detectedLanguage: "ഭാഷ മാറ്റി:",
   },
   or: {
     heading: "ଆପଣଙ୍କ ବ୍ୟବସାୟ ପାଇଁ ସଠିକ୍ ଯୋଜନା ଖୋଜିବା",
     subheading: "ନିୟମ-ଆଧାରିତ ପରାମର୍ଶଦାତା — ଉତ୍ତରଗୁଡ଼ିକ ସିଧାସଳଖ ମୂଲ୍ୟ ସହିତ ଜଡ଼ିତ, ଏଠାରେ କିଛି ହେଲେ AI ଦ୍ୱାରା ଅନୁମାନ କରାଯାଏ ନାହିଁ।",
-    speak: "\u{1F3A4} କହି ଉତ୍ତର ଦିଅନ୍ତୁ",
-    listening: "ଶୁଣୁଛି... ବନ୍ଦ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ",
     orTypeOwn: "କିମ୍ବା ଆପଣଙ୍କର ନିଜ ଉତ୍ତର ଟାଇପ୍ କରନ୍ତୁ",
     useThisAnswer: "ଏହି ଉତ୍ତର ବ୍ୟବହାର କରନ୍ତୁ",
     exactNumber: "ସଠିକ୍ ସଂଖ୍ୟା",
@@ -252,7 +230,7 @@ export const ADVISOR_UI: Record<string, Record<UiKey, string>> = {
     useThisBudget: "ଏହି ବଜେଟ୍ ବ୍ୟବହାର କରନ୍ତୁ",
     thanksMsg: "ଧନ୍ୟବାଦ! ମୁଁ ଆପଣଙ୍କର ସୁପାରିଶ ପ୍ରସ୍ତୁତ କରିଛି।",
     seeMyQuote: "ମୋର କୋଟେସନ୍ ଦେଖନ୍ତୁ",
-    voiceUnsupported: "ଏହି ବ୍ରାଉଜରରେ ଭଏସ୍ ଇନପୁଟ୍ ସମର୍ଥିତ ନୁହେଁ। ଦୟାକରି ଆପଣଙ୍କର ଉତ୍ତର ଟାଇପ୍ କରନ୍ତୁ।",
+    detectedLanguage: "ଭାଷା ପରିବର୍ତ୍ତନ ହୋଇଛି:",
   },
 };
 

@@ -1,7 +1,7 @@
 """Rule-based advisor: walks a fixed question order and maps answers to a core.engine.Profile.
-Free text is understood two ways: the optional LLM adapter (app.adapters.llm) when Ollama is
-reachable, and - always available, no network required - a small multilingual keyword heuristic
-below, so the advisor still understands simple Hindi/Hinglish/Punjabi phrases offline."""
+Free text is understood two ways: the optional LLM adapter (app.adapters.llm) when GEMINI_API_KEY
+is configured, and - always available, no network required - a small multilingual keyword
+heuristic below, so the advisor still understands simple Hindi/Hinglish/Punjabi phrases offline."""
 import hashlib
 import re
 
@@ -130,11 +130,72 @@ BUSINESS_TYPE_KEYWORDS = {
 }
 METRO_KEYWORDS = {"metro", "tier 1", "tier-1", "tier1", "bada shehar", "बड़ा शहर", "ਵੱਡਾ ਸ਼ਹਿਰ"}
 
+# Unicode script ranges for each native script we offer a translation table for. Devanagari is
+# shared by Hindi and Marathi, so it can't tell those two apart on script alone - it's treated as
+# "hi" (the much more common case for this app's users), which is still far better than not
+# detecting a language switch at all. A message in a Latin/Romanized script (English, or
+# "Hinglish"-style typed Hindi/Punjabi) is intentionally NOT guessed here - the keyword lists above
+# already handle simple Romanized yes/no/skip words inline without needing a language switch, and
+# guessing wrong on Latin script would be worse than just not switching.
+SCRIPT_RANGES = [
+    ("hi", (0x0900, 0x097F)),   # Devanagari (Hindi/Marathi)
+    ("pa", (0x0A00, 0x0A7F)),   # Gurmukhi (Punjabi)
+    ("gu", (0x0A80, 0x0AFF)),   # Gujarati
+    ("bn", (0x0980, 0x09FF)),   # Bengali
+    ("ta", (0x0B80, 0x0BFF)),   # Tamil
+    ("te", (0x0C00, 0x0C7F)),   # Telugu
+    ("kn", (0x0C80, 0x0CFF)),   # Kannada
+    ("ml", (0x0D00, 0x0D7F)),   # Malayalam
+    ("or", (0x0B00, 0x0B7F)),   # Odia
+]
 
-def heuristic_parse(question: dict, text: str):
+
+def detect_language_by_script(text: str) -> str | None:
+    """Deterministic, offline language detection by Unicode script - the fallback used whenever
+    the Gemini adapter isn't configured/available or isn't confident. Only ever returns a code for
+    text that actually contains a native Indian script (unambiguous); plain Latin-script text
+    returns None rather than a guess, since English vs. Romanized Hindi/Punjabi can't be told apart
+    reliably without a model."""
+    counts: dict[str, int] = {}
+    for ch in text:
+        cp = ord(ch)
+        for code, (lo, hi) in SCRIPT_RANGES:
+            if lo <= cp <= hi:
+                counts[code] = counts.get(code, 0) + 1
+                break
+    if not counts:
+        return None
+    return max(counts, key=counts.get)
+
+
+def detect_language(text: str, current_lang: str) -> str | None:
+    """Try the LLM adapter first (handles Romanized/Hinglish too), then the offline script
+    heuristic. Returns a language code only when it's confident AND different from current_lang -
+    the caller should never bother the user with a "detected" switch back to what's already
+    showing."""
+    from app.adapters import llm
+
+    detected = None
+    if llm.is_available():
+        detected = llm.detect_language(text)
+    if detected is None:
+        detected = detect_language_by_script(text)
+    if detected and detected != current_lang:
+        return detected
+    return None
+
+
+def heuristic_parse(question: dict, text: str, strict: bool = False):
     """Keyword-based free-text understanding that needs no network call. Covers simple English,
     Hindi, Hinglish and Punjabi phrasing for the question types we ask. Returns a value usable for
-    this question's key, or None if the text doesn't look like an answer to it at all."""
+    this question's key, or None if the text doesn't look like an answer to it at all.
+
+    `strict=True` disables the broad "unrecognised business description -> shop" default below -
+    the caller sets this whenever an LLM was actually available and already looked at the message
+    and declined to answer (low confidence / not an answer at all), so a blind "2+ words -> shop"
+    guess would silently override a model that correctly recognised the text as vague or
+    off-topic (e.g. "main pagal hu"). That broad default is only safe as a last resort when no
+    smarter check ran at all - i.e. the LLM wasn't configured/reachable in the first place."""
     t = text.strip().lower()
     if not t:
         return None
@@ -148,8 +209,9 @@ def heuristic_parse(question: dict, text: str):
         # "tuition centre"). Rather than block the whole advisor on an unrecognised noun, treat any
         # real description as the broadest bucket ("shop" -> "micro", the catalogue's least
         # restrictive segment) instead of forcing a clarification loop. Only genuinely empty or
-        # single-word non-answers fall through to a real clarification.
-        if len(t.split()) >= 2:
+        # single-word non-answers fall through to a real clarification - and only when nothing
+        # smarter (the LLM) already had a chance to judge the message and declined.
+        if not strict and len(t.split()) >= 2:
             return "shop"
         return None
 
@@ -197,21 +259,31 @@ def fibre_feasible_for(city: str, city_tier: int) -> bool:
 
 
 def parse_freeform(question: dict, text: str, answers: dict):
-    """Try the LLM adapter first (if Ollama is reachable), then the offline keyword heuristic.
-    Returns (value, llm_used, understood)."""
+    """Try the LLM adapter first (if GEMINI_API_KEY is configured), then the offline keyword
+    heuristic. Returns (value, llm_used, understood)."""
     from app.adapters import llm
 
-    if llm.is_available():
+    llm_was_available = llm.is_available()
+    if llm_was_available:
         result = llm.extract_answer(question, text, answers)
         if result is not None:
             return result["value"], True, True
 
-    value = heuristic_parse(question, text)
+    # If the LLM was available and already looked at this message (and declined - vague,
+    # off-topic, or not an answer at all), don't let the offline heuristic's broad fallback
+    # second-guess that with a loose keyword/word-count guess - see heuristic_parse's docstring.
+    value = heuristic_parse(question, text, strict=llm_was_available)
     return value, False, value is not None
 
 
-def next_question(answers: dict):
+def next_question(answers: dict, skipped_keys: frozenset = frozenset()):
+    """`skipped_keys` holds question keys whose slot was deliberately skipped (the slot-validation
+    layer's on_exhausted="skip"/"escalate" outcome - see app.api.advisor) rather than answered;
+    the engine's own existing default for that field (see build_profile below) is used instead,
+    exactly as if the question had never been asked."""
     for q in QUESTIONS:
+        if q["key"] in skipped_keys:
+            continue
         if q["key"] not in answers or answers[q["key"]] in (None, ""):
             if q["key"] == "budget_inr" and "budget_inr" in answers:
                 continue

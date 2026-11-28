@@ -5,11 +5,12 @@ import ProgressBar from "../../components/ProgressBar";
 import { useJourney } from "../../journey/JourneyContext";
 import {
   getOrder, advanceOrder, requestCancel, pauseOrder, resumeOrder, cancelOrder, requestDowngrade,
-  getSeasonalBoostOffer, applySeasonalBoost, endSeasonalBoost,
+  getSeasonalBoostOffer, applySeasonalBoost, endSeasonalBoost, payInstallment,
+  getAddSiteOffer, applyAddSite,
 } from "../../api/endpoints";
 import { ApiError } from "../../api/client";
 import { money } from "../../format";
-import type { Order, RetentionOffer, SeasonalBoost } from "../../api/types";
+import type { Order, RetentionOffer, SeasonalBoost, AddSiteOffer } from "../../api/types";
 
 const STAGE_INFO: Record<string, { desc: string }> = {
   Placed: { desc: "Your order and KYC verdict are recorded; our team has been notified." },
@@ -33,6 +34,10 @@ export default function Tracker() {
   const [seasonalOffer, setSeasonalOffer] = useState<SeasonalBoost | null>(null);
   const [seasonalLoading, setSeasonalLoading] = useState(false);
   const [boosting, setBoosting] = useState(false);
+  const [payingInstallment, setPayingInstallment] = useState(false);
+  const [addSiteOffer, setAddSiteOffer] = useState<AddSiteOffer | null>(null);
+  const [addSiteLoading, setAddSiteLoading] = useState(false);
+  const [addingSite, setAddingSite] = useState(false);
 
   const load = async () => {
     if (!state.orderId) return;
@@ -61,6 +66,49 @@ export default function Tracker() {
       .catch(() => setSeasonalOffer(null))
       .finally(() => setSeasonalLoading(false));
   }, [order?.order_id, order?.stage, order?.status, order?.active_boost]);
+
+  // An "add a site" offer only makes sense for an active, already-live Chain Connect order -
+  // preview_add_site() on the backend returns null for every other template, so this quietly
+  // does nothing for a single-site business.
+  useEffect(() => {
+    if (order?.stage !== "Activation" || order.status !== "Active") {
+      setAddSiteOffer(null);
+      return;
+    }
+    setAddSiteLoading(true);
+    getAddSiteOffer(order.order_id)
+      .then((r) => setAddSiteOffer(r.offer))
+      .catch(() => setAddSiteOffer(null))
+      .finally(() => setAddSiteLoading(false));
+  }, [order?.order_id, order?.stage, order?.status]);
+
+  const doPayInstallment = async () => {
+    if (!state.orderId) return;
+    setPayingInstallment(true);
+    try {
+      setOrder(await payInstallment(state.orderId));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not record this installment.");
+    } finally {
+      setPayingInstallment(false);
+    }
+  };
+
+  const doAddSite = async () => {
+    if (!state.orderId) return;
+    setAddingSite(true);
+    try {
+      const updated = await applyAddSite(state.orderId);
+      setOrder(updated);
+      // Re-fetch rather than clear - a growing chain may want to add more than one site in a row.
+      const next = await getAddSiteOffer(state.orderId);
+      setAddSiteOffer(next.offer);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not add a site to this order.");
+    } finally {
+      setAddingSite(false);
+    }
+  };
 
   const doApplyBoost = async () => {
     if (!state.orderId) return;
@@ -175,7 +223,10 @@ export default function Tracker() {
 
   const stages = order?.stages ?? [];
   const currentIdx = order ? stages.indexOf(order.stage) : -1;
-  const quote = state.quote;
+  // Prefer the session's own quote, but fall back to the order's own stored snapshot (identical
+  // data either way) so this page still renders fully when opened from the business dashboard,
+  // possibly in a different browser session than the one that placed the order.
+  const quote = state.quote ?? order?.quote;
   const profile = state.profile as Record<string, unknown> | undefined;
   const eventFor = (stage: string) => order?.events.find((e) => e.stage === stage);
   const activated = order?.stage === "Activation";
@@ -292,6 +343,50 @@ export default function Tracker() {
                 </div>
               </div>
             </div>
+          )}
+
+          {order && order.setup_emi_months > 1 && order.setup_emi_plan && (
+            <div className="card">
+              <div className="row" style={{ justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontWeight: 600, fontSize: 14 }}>Setup fee installments</span>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {order.setup_emi_paid_count}/{order.setup_emi_plan.length} paid
+                </span>
+              </div>
+              {order.setup_emi_paid_count < order.setup_emi_plan.length ? (
+                <>
+                  <p className="muted" style={{ fontSize: 13, margin: "0 0 10px" }}>
+                    Next installment: <b>{money(order.setup_emi_plan[order.setup_emi_paid_count])}</b>
+                  </p>
+                  <button className="btn btn-secondary" disabled={payingInstallment} onClick={doPayInstallment}>
+                    <span className="sim-label" style={{ marginRight: 8 }}>Demo</span>
+                    {payingInstallment ? "Recording..." : "Pay next installment"}
+                  </button>
+                </>
+              ) : (
+                <div className="badge badge-pass">Setup fee fully paid</div>
+              )}
+            </div>
+          )}
+
+          {!addSiteOffer && addSiteLoading && (
+            <div className="card"><div className="skeleton" style={{ height: 48 }} /></div>
+          )}
+          {addSiteOffer && (
+            <motion.div className="card" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+              <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 6 }}>&#127970; Opening another branch?</div>
+              <p className="muted" style={{ fontSize: 13, margin: "0 0 8px" }}>
+                Add a site to this plan &mdash; {addSiteOffer.current_sites} &rarr; {addSiteOffer.new_sites} sites,
+                the same bundle scaled up and re-priced.
+              </p>
+              <p style={{ fontSize: 13, margin: "0 0 10px" }}>
+                <b>+{money(addSiteOffer.added_monthly_incl_gst)}/mo</b>
+                {addSiteOffer.added_setup_total > 0 && <> &middot; +{money(addSiteOffer.added_setup_total)} setup</>}
+              </p>
+              <button className="btn btn-secondary" disabled={addingSite} onClick={doAddSite}>
+                {addingSite ? "Adding site..." : "Add this site"}
+              </button>
+            </motion.div>
           )}
 
           {order?.active_boost && (

@@ -1,6 +1,6 @@
-"""Optional Ollama-backed GenAI adapter for the advisor.
+"""Optional Gemini-backed GenAI adapter for the advisor.
 
-Two uses only, both guarded:
+Four uses only, all guarded:
   1. extract_answer(...)  - turn the owner's free text (English/Hindi/Hinglish/Punjabi) into a
      structured answer for the question currently being asked.
   2. explain_bundle(...)  - write a plain-language explanation of a quote the rules engine already
@@ -10,9 +10,23 @@ Two uses only, both guarded:
   4. translate_text(...) - translate a plain string (an explanation, a clarification message) for
      display, preserving any figures in it exactly as-is.
 
-If Ollama is not reachable, or its output does not pass validation, every function returns None
-and the caller falls back to the rule-based path. Nothing here ever invents a price, a product or
-an eligibility verdict - those always come from core.engine / core.kyc, never from this adapter.
+If no GEMINI_API_KEY is configured, the API call fails, or its output does not pass validation,
+every function returns None and the caller falls back to the rule-based/heuristic path. Nothing
+here ever invents a price, a product or an eligibility verdict - those always come from
+core.engine / core.kyc, never from this adapter.
+
+Guardrails against vague/ambiguous owner text:
+  - The model is instructed to output {"value": null, "confidence": "low"} rather than guess
+    whenever the message doesn't clearly answer the question (see extract_answer's system prompt).
+  - A "confidence" field is required in the response; "low" confidence is treated exactly like a
+    null value (rejected), even if the model also returned a syntactically valid option - this
+    catches a model that technically emits an allowed code but flags its own guess as unsure.
+  - _validate_answer() then independently re-checks the value against the question's own allowed
+    options/type, so a hallucinated or malformed value can never reach core.engine even if the
+    model ignores the confidence instruction entirely.
+  - Any exception, timeout, non-200 response, or JSON parse failure is treated as "no answer",
+    never as an error surfaced to the owner - the caller silently falls back to the offline
+    keyword heuristic, and ultimately to a clarification question if even that fails.
 """
 import json
 import logging
@@ -37,9 +51,12 @@ LANGUAGE_NAMES = {
     "or": "Odia",
 }
 
-OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
-CONNECT_TIMEOUT = 1.5   # fast fail if Ollama isn't running
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_URL = os.getenv(
+    "GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta/models"
+)
+CONNECT_TIMEOUT = 3.0
 GENERATE_TIMEOUT = 20.0
 
 logger = logging.getLogger("udyam.llm")
@@ -58,48 +75,53 @@ def _log(event: str, payload: dict):
         pass
 
 
-_available_cache: tuple[float, bool] | None = None
-
-
 def is_available() -> bool:
-    """Cheap, cached reachability check so a normal request never blocks on a dead Ollama."""
-    global _available_cache
-    now = time.time()
-    if _available_cache and now - _available_cache[0] < 10:
-        return _available_cache[1]
-    ok = False
-    try:
-        r = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=CONNECT_TIMEOUT)
-        ok = r.status_code == 200
-    except Exception:
-        ok = False
-    _available_cache = (now, ok)
-    return ok
+    """An API key being configured is all we check - unlike a local Ollama daemon, there is no
+    cheap reachability ping worth making for a hosted API, and every call already fails closed
+    (returns None) on any network/HTTP error."""
+    return bool(GEMINI_API_KEY)
 
 
 def _chat(prompt: str, system: str) -> str | None:
+    if not GEMINI_API_KEY:
+        return None
     try:
         r = httpx.post(
-            f"{OLLAMA_URL}/api/chat",
+            f"{GEMINI_URL}/{GEMINI_MODEL}:generateContent",
+            params={"key": GEMINI_API_KEY},
             json={
-                "model": OLLAMA_MODEL,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-                "stream": False,
-                "format": "json",
-                "options": {"temperature": 0.1},
+                "system_instruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "responseMimeType": "application/json",
+                },
             },
-            timeout=GENERATE_TIMEOUT,
+            timeout=httpx.Timeout(GENERATE_TIMEOUT, connect=CONNECT_TIMEOUT),
         )
         if r.status_code != 200:
+            _log("llm_error", {"error": f"status {r.status_code}", "body": r.text[:300]})
             return None
-        return r.json().get("message", {}).get("content")
+        data = r.json()
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None
+        parts = candidates[0].get("content", {}).get("parts") or []
+        if not parts:
+            return None
+        return parts[0].get("text")
     except Exception as e:
         _log("llm_error", {"error": str(e)})
         return None
 
 
 def extract_answer(question: dict, text: str, answers: dict) -> dict | None:
-    """Ask the model to map free text onto the current question. Returns {"value": ...} or None."""
+    """Ask the model to map free text onto the current question. Returns {"value": ...} or None.
+
+    Vagueness guardrail: the model must also return a "confidence" ("high"/"low"). Anything it
+    marks "low" is treated the same as a null value - rejected here, triggering the caller's
+    offline heuristic and, failing that, a clarification question - rather than letting a guess
+    the model itself is unsure about reach the pricing engine."""
     if not is_available():
         return None
     _log("extract_request", {"question_key": question["key"], "text": text})
@@ -111,24 +133,30 @@ def extract_answer(question: dict, text: str, answers: dict) -> dict | None:
     )
     system = (
         "You convert a small business owner's message (English, Hindi, Hinglish or Punjabi) into one "
-        "JSON object answering a single form question. Output strictly JSON: {\"value\": <answer>} and "
-        "nothing else. If the message does not answer this question at all, output {\"value\": null}. "
+        "JSON object answering a single form question. Output strictly JSON: "
+        "{\"value\": <answer or null>, \"confidence\": \"high\" or \"low\"} and nothing else. "
+        "If the message does not clearly answer this question, is vague, off-topic, a question "
+        "back to you, or you are not confident, output {\"value\": null, \"confidence\": \"low\"}. "
         "Never add commentary, never invent information not in the message. When the question has a "
         "fixed list of option codes, you MUST output exactly one of those codes - never the label, "
-        "never a code that isn't listed - picking whichever one its meaning best matches."
+        "never a code that isn't listed - picking whichever one its meaning best matches, and only "
+        "mark \"confidence\": \"high\" when the message genuinely and unambiguously matches one code."
     )
     prompt = (
         "Example: question key \"business_type\", codes "
         '"shop" (meaning: Shop), "clinic_office" (meaning: Clinic or office). '
-        "Message: \"I run a small clinic\" -> {\"value\": \"clinic_office\"}\n\n"
+        "Message: \"I run a small clinic\" -> {\"value\": \"clinic_office\", \"confidence\": \"high\"}\n"
+        "Example of a vague message: \"not sure, maybe something\" -> "
+        "{\"value\": null, \"confidence\": \"low\"}\n\n"
         f"Question: {question['text']}\n"
         f"Question key: {question['key']}\n"
         f"Valid option codes and what each one means: {options}\n"
         f"Owner's message: {text}\n"
-        "Respond with {\"value\": ...} using exactly one of the option codes above (by meaning, not "
-        "spelling) when this is a choice question, or a plain string/number otherwise. If the "
-        "message gives no real information for this question, respond {\"value\": null} - never guess "
-        "a number or code that isn't actually supported by the message."
+        "Respond with {\"value\": ..., \"confidence\": ...} using exactly one of the option codes "
+        "above (by meaning, not spelling) when this is a choice question, or a plain string/number "
+        "otherwise. If the message gives no real information for this question, respond "
+        "{\"value\": null, \"confidence\": \"low\"} - never guess a number or code that isn't "
+        "actually supported by the message."
     )
     raw = _chat(prompt, system)
     if not raw:
@@ -136,9 +164,11 @@ def extract_answer(question: dict, text: str, answers: dict) -> dict | None:
     try:
         data = json.loads(raw)
         value = data.get("value")
+        confidence = data.get("confidence")
     except Exception:
         return None
-    if value in (None, ""):
+    if value in (None, "") or confidence != "high":
+        _log("extract_low_confidence", {"question_key": question["key"], "value": value, "confidence": confidence})
         return None
     if not _validate_answer(question, value):
         _log("extract_rejected", {"question_key": question["key"], "value": value})
@@ -230,7 +260,7 @@ def _validate_explanation(quote: dict, text: str) -> bool:
 def explain_bundle(quote: dict) -> str | None:
     """Plain-language explanation of a quote the engine already produced. Validated against the
     quote's own figures before being trusted; returns None (triggering a template fallback) on any
-    mismatch or if Ollama is unavailable."""
+    mismatch or if Gemini isn't configured/reachable."""
     if not is_available():
         return None
     facts = {
@@ -260,6 +290,121 @@ def explain_bundle(quote: dict) -> str | None:
         return None
     _log("explain_response", {"text": text})
     return text
+
+
+SUPPORTED_LANG_CODES = {"en", *LANGUAGE_NAMES.keys()}
+
+
+def detect_language(text: str) -> str | None:
+    """Best-effort spoken/typed-language detection for the advisor's free-text box and voice
+    input. Returns one of SUPPORTED_LANG_CODES, or None if Gemini isn't configured, the call
+    fails, or the model isn't confident - callers must fall back to a deterministic heuristic
+    (script-range detection) rather than leave the user stuck, and must never switch language on
+    a None result (safer to keep showing the current language than guess wrong).
+
+    Guardrail: like extract_answer, the model must return a "confidence" alongside the language
+    code; "low" is treated the same as not detecting anything. The returned code is also
+    independently re-checked against SUPPORTED_LANG_CODES - a hallucinated code (e.g. a language
+    we don't have a translation table for) is rejected here, never passed on to the caller."""
+    if not is_available() or not text or not text.strip():
+        return None
+    codes = ", ".join(f'"{c}" ({LANGUAGE_NAMES.get(c, "English")})' for c in sorted(SUPPORTED_LANG_CODES))
+    system = (
+        "You detect which language a short message is written in, for a small business owner "
+        "filling a form in India. The message may be in English, a native Indian script, or "
+        "Romanized ('Hinglish'-style) spelling of an Indian language. Output strictly JSON: "
+        "{\"lang\": <code>, \"confidence\": \"high\" or \"low\"}. The code MUST be exactly one of: "
+        f"{codes}. If the message is too short, is just a number, or you are not confident, output "
+        "{\"lang\": \"en\", \"confidence\": \"low\"}."
+    )
+    prompt = f"Message: {text}\nRespond with {{\"lang\": ..., \"confidence\": ...}} now."
+    raw = _chat(prompt, system)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+        lang = data.get("lang")
+        confidence = data.get("confidence")
+    except Exception:
+        return None
+    if confidence != "high" or lang not in SUPPORTED_LANG_CODES:
+        return None
+    _log("detect_language", {"text": text, "lang": lang})
+    return lang
+
+
+def judge_slot(question_text: str, answer_text: str) -> dict | None:
+    """Judge whether a free-text answer gives an "open" advisor slot enough information to
+    proceed - e.g. "what does your business do day to day?". This call only judges and extracts a
+    short descriptive fact; it never touches price or eligibility, and nothing downstream treats
+    its output as anything more than a slot value, same as every other adapter function here.
+
+    Returns a dict {"detected_language", "is_specific_enough", "extracted_value", "reason"} on a
+    well-formed response, or None on ANY failure - Gemini unreachable, a timeout, a JSON parse
+    failure, a missing required key, or an internally inconsistent response (is_specific_enough
+    true but extracted_value null/empty). A failed call is NOT the same as "not specific enough" -
+    the caller (app.services.advisor_slots) must fall back to its own offline heuristic in every
+    one of these cases, never treat a failed call as a negative judgment."""
+    if not is_available() or not answer_text or not answer_text.strip():
+        return None
+    system = (
+        "You are checking whether a customer's answer gives enough information to proceed, for a "
+        "specific question in a business-onboarding flow. You are not deciding anything about "
+        "price, eligibility, or products - only whether the answer is specific enough to use. "
+        "Respond with ONLY this JSON, nothing else: "
+        '{"detected_language": <ISO 639-1 code, e.g. "hi", "pa", "en">, '
+        '"is_specific_enough": <true or false>, '
+        '"extracted_value": <the key fact, in English, or null if not specific enough>, '
+        '"reason": <one short phrase, for logs only>}. '
+        "If is_specific_enough is true, extracted_value must never be null."
+    )
+    prompt = (
+        f"Question asked: {question_text}\n"
+        f"Customer's answer: {answer_text}\n\n"
+        "Example:\n"
+        'Q: "What does your business do day to day?"\n'
+        'A: "bas kaam chalta rehta hai" (vague, no actual business type)\n'
+        '-> {"detected_language": "hi", "is_specific_enough": false, "extracted_value": null, '
+        '"reason": "no business type stated"}\n\n'
+        'Q: "What does your business do day to day?"\n'
+        'A: "we run a small pharmacy, mostly medicine sales and some home delivery"\n'
+        '-> {"detected_language": "en", "is_specific_enough": true, '
+        '"extracted_value": "pharmacy / retail medicine with home delivery", '
+        '"reason": "clear business type and activity"}\n\n'
+        "Respond with the JSON now."
+    )
+    _log("judge_slot_request", {"question": question_text, "answer": answer_text})
+    raw = _chat(prompt, system)
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except Exception:
+        _log("judge_slot_parse_failed", {"raw": raw})
+        return None
+    required = {"detected_language", "is_specific_enough", "extracted_value", "reason"}
+    if not required.issubset(data.keys()):
+        _log("judge_slot_missing_key", {"data": data})
+        return None
+    is_specific = data.get("is_specific_enough")
+    extracted = data.get("extracted_value")
+    if not isinstance(is_specific, bool):
+        _log("judge_slot_bad_type", {"data": data})
+        return None
+    if is_specific and not extracted:
+        # Internally inconsistent - the model claims this is specific enough but gave nothing to
+        # use. Treat the whole call as failed, never as a negative judgment.
+        _log("judge_slot_inconsistent", {"data": data})
+        return None
+    lang = data.get("detected_language")
+    result = {
+        "detected_language": lang if lang in SUPPORTED_LANG_CODES else None,
+        "is_specific_enough": is_specific,
+        "extracted_value": extracted if is_specific else None,
+        "reason": str(data.get("reason", "")),
+    }
+    _log("judge_slot_response", result)
+    return result
 
 
 def translate_question(question: dict, lang: str) -> dict | None:

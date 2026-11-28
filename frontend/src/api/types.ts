@@ -20,6 +20,9 @@ export interface AdvisorResponse {
   advisor_mode: string;
   clarification?: string;
   translated?: boolean;
+  detected_lang?: string;
+  slot_attempts?: Record<string, number>;
+  skipped_slots?: string[];
 }
 
 export interface Profile {
@@ -111,7 +114,29 @@ export interface Order {
   paused_until: string | null;
   pause_reason: string | null;
   active_boost: SeasonalBoost | null;
+  gstin: string | null;
+  quote: Quote;
+  setup_emi_months: number;
+  setup_emi_plan: number[] | null;
+  setup_emi_paid_count: number;
   events: OrderEvent[];
+}
+
+export interface EmiOption {
+  months: number;
+  installments_incl_gst: number[];
+  first_month_total: number;
+}
+
+export type EmiOptions = Record<string, EmiOption>;
+
+export interface AddSiteOffer {
+  current_sites: number;
+  new_sites: number;
+  current_monthly_incl_gst: number;
+  new_monthly_incl_gst: number;
+  added_monthly_incl_gst: number;
+  added_setup_total: number;
 }
 
 export interface SeasonalBoost {

@@ -24,14 +24,6 @@ const LANGS: Array<{ code: string; label: string; speech: string }> = [
   { code: "or", label: "Odia", speech: "or-IN" },
 ];
 
-function getSpeechRecognition(): (new () => SpeechRecognition) | null {
-  const w = window as unknown as {
-    SpeechRecognition?: new () => SpeechRecognition;
-    webkitSpeechRecognition?: new () => SpeechRecognition;
-  };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
-}
-
 export default function Advisor() {
   const nav = useNavigate();
   const { state, setAnswers, setProfile, setLang: setJourneyLang } = useJourney();
@@ -45,15 +37,17 @@ export default function Advisor() {
   const [multiSelected, setMultiSelected] = useState<string[]>([]);
   const [cityName, setCityName] = useState("");
   const [cityTier, setCityTier] = useState<"1" | "2">("1");
-  const [advisorMode, setAdvisorMode] = useState<string | null>(null);
   const [translationUnavailable, setTranslationUnavailable] = useState(false);
   const [lang, setLang] = useState(state.lang ?? "en");
   const [whatsappView, setWhatsappView] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
-  const [recording, setRecording] = useState(false);
+  const [autoDetectedLang, setAutoDetectedLang] = useState<string | null>(null);
+  // Slot-validation retry state, round-tripped with every /api/advisor/next call exactly like
+  // `answers` already is - see app.services.advisor_slots / app.api.advisor on the backend.
+  const [slotAttempts, setSlotAttempts] = useState<Record<string, number>>({});
+  const [skippedSlots, setSkippedSlots] = useState<string[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -76,9 +70,18 @@ export default function Advisor() {
     setError(null);
     try {
       await new Promise((r) => setTimeout(r, 350));
-      const res = await advisorNext(nextAnswers, text, lang);
+      const res = await advisorNext(nextAnswers, text, lang, slotAttempts, skippedSlots);
       setTyping(false);
-      setAdvisorMode(res.advisor_mode);
+      setSlotAttempts(res.slot_attempts ?? {});
+      setSkippedSlots(res.skipped_slots ?? []);
+      if (res.detected_lang && res.detected_lang !== lang) {
+        // The owner's own free text was confidently detected as a different language than the UI
+        // is currently showing - switch automatically rather than making them find the dropdown
+        // themselves, and say so briefly.
+        setLang(res.detected_lang);
+        setJourneyLang(res.detected_lang);
+        setAutoDetectedLang(res.detected_lang);
+      }
       if (res.answers) {
         setLocalAnswers(res.answers);
         setAnswers(res.answers);
@@ -152,32 +155,6 @@ export default function Advisor() {
     setBubbles((b) => [...b, { from: "user", text }]);
     setFreeText("");
     fetchNext(answers, text);
-  };
-
-  const startVoice = () => {
-    const SR = getSpeechRecognition();
-    if (!SR) {
-      setError(uiText(lang, "voiceUnsupported"));
-      return;
-    }
-    const recognition = new SR();
-    recognition.lang = LANGS.find((l) => l.code === lang)?.speech ?? "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onresult = (e: SpeechRecognitionEvent) => {
-      const transcript = e.results[0]?.[0]?.transcript ?? "";
-      if (transcript) submitFreeText(transcript);
-    };
-    recognition.onerror = () => setRecording(false);
-    recognition.onend = () => setRecording(false);
-    recognitionRef.current = recognition;
-    setRecording(true);
-    recognition.start();
-  };
-
-  const stopVoice = () => {
-    recognitionRef.current?.stop();
-    setRecording(false);
   };
 
   const renderInput = () => {
@@ -356,8 +333,6 @@ export default function Advisor() {
     return null;
   };
 
-  const voiceSupported = !!getSpeechRecognition();
-
   return (
     <div className="page">
       <ProgressBar step={0} />
@@ -366,11 +341,6 @@ export default function Advisor() {
           <h1 style={{ fontSize: 22, marginBottom: 4 }}>{uiText(lang, "heading")}</h1>
           <p className="muted" style={{ marginTop: 0 }}>{uiText(lang, "subheading")}</p>
         </div>
-        {advisorMode && (
-          <span className="sim-label" style={{ whiteSpace: "nowrap" }}>
-            {advisorMode === "online (local AI)" ? "Online advisor (local AI)" : "Offline advisor (rule-based)"}
-          </span>
-        )}
       </div>
 
       <div className="row" style={{ marginBottom: 12, gap: 16 }}>
@@ -385,6 +355,7 @@ export default function Advisor() {
               setLang(newLang);
               setJourneyLang(newLang);
               setTranslationUnavailable(false);
+              setAutoDetectedLang(null);
               retranslate(newLang);
             }}
           >
@@ -401,6 +372,11 @@ export default function Advisor() {
         </label>
         {translationUnavailable && (
           <span className="sim-label">Translation needs the local AI &mdash; showing English</span>
+        )}
+        {autoDetectedLang && (
+          <span className="sim-label">
+            {uiText(lang, "detectedLanguage")} {LANGS.find((l) => l.code === autoDetectedLang)?.label ?? autoDetectedLang}
+          </span>
         )}
       </div>
 
@@ -454,16 +430,6 @@ export default function Advisor() {
 
       {!typing && !error && (
         <div style={{ marginTop: 20 }}>
-          <div className="row" style={{ marginBottom: 12 }}>
-            <button
-              className={`btn ${recording ? "btn-primary" : "btn-secondary"}`}
-              disabled={!voiceSupported}
-              onClick={recording ? stopVoice : startVoice}
-              title={voiceSupported ? uiText(lang, "speak") : uiText(lang, "voiceUnsupported")}
-            >
-              {recording ? uiText(lang, "listening") : uiText(lang, "speak")}
-            </button>
-          </div>
           {renderInput()}
         </div>
       )}

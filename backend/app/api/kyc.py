@@ -1,6 +1,6 @@
 import os
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, Response
 from fastapi.responses import FileResponse
 
 from app.services.consents import consent_exists
@@ -55,4 +55,9 @@ def specimen_file(specimen_id: str, document_type: str):
     path = os.path.join(DATA_DIR, "kyc_documents", f"{specimen_id.upper()}_{document_type}.png")
     if not os.path.exists(path):
         raise HTTPException(status_code=404, detail="no such specimen document")
-    return FileResponse(path, media_type="image/png")
+    # These files can be silently rewritten in place (scripts/refresh_specimen_address_proofs.py,
+    # run automatically on every server boot) - a browser that cached an old response for this
+    # same URL would otherwise keep "re-uploading" stale bytes to /api/kyc/upload indefinitely via
+    # the demo picker's "Re-run live" button, exactly what caused a specimen to show a long-stale
+    # REJECT even after the file on disk had already been refreshed.
+    return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})

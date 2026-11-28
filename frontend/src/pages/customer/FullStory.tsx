@@ -25,7 +25,7 @@ function isError(r: FullStoryResponse | FullStoryErrorResponse): r is FullStoryE
 
 export default function FullStory() {
   const nav = useNavigate();
-  const { setProfile, setQuote: setJourneyQuote } = useJourney();
+  const { setProfile, setQuote: setJourneyQuote, setGstin: setJourneyGstin } = useJourney();
   const [gstin, setGstin] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [loadingStep, setLoadingStep] = useState(0);
@@ -108,6 +108,10 @@ export default function FullStory() {
     };
     setProfile(profile as unknown as Record<string, unknown>, `${p.trade_name} (via GST number)`);
     setJourneyQuote(bundle);
+    // The owner just typed this in themselves - the backend only ever hands back a masked copy
+    // (by design), so this is the one point the real number is available to carry forward to an
+    // order, letting them find it again later in the business dashboard.
+    setJourneyGstin(cleaned);
     nav("/kyc");
   };
 

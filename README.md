@@ -58,22 +58,29 @@ npm run dev -- --port 5173
 
 Or, with `make` installed: `make setup` then `make dev`.
 
-### Optional: a local GenAI advisor (Ollama)
+### Optional: a GenAI advisor (Gemini)
 
 The advisor works fully offline out of the box (rule-based). To let it also understand free text
-in English/Hindi/Hinglish/Punjabi and write a plain-language quote explanation, run
-[Ollama](https://ollama.com) locally:
+in English/Hindi/Hinglish/Punjabi and write a plain-language quote explanation, set a
+[Gemini API key](https://ai.google.dev/) as an environment variable:
 
 ```bash
-ollama pull llama3.2:1b      # or set OLLAMA_MODEL to any small instruct model you already have
-ollama serve                 # usually already running after install, listens on :11434
+export GEMINI_API_KEY=your-key-here   # or set it in backend/.env (copy from .env.example)
 ```
 
-Copy `backend/.env.example` to `backend/.env` to override `OLLAMA_URL` / `OLLAMA_MODEL` if needed.
-If Ollama isn't running, the backend detects that automatically (a 1.5s reachability check) and
-falls back to the rule-based advisor - the UI shows an **"Offline advisor (rule-based)"** badge
-instead of **"Online advisor (local AI)"**. Nothing else changes: prices, eligibility and KYC
-verdicts never come from the LLM either way.
+If `GEMINI_API_KEY` isn't set, or any call to Gemini fails for any reason, the backend falls back
+to the rule-based/offline-heuristic advisor automatically - the UI shows an
+**"Offline advisor (rule-based)"** badge instead of **"Online advisor (local AI)"**. Nothing else
+changes: prices, eligibility and KYC verdicts never come from the LLM either way.
+
+**Guardrails against vague owner text:** the model must return a `confidence` alongside every
+answer; anything it isn't sure about (vague, off-topic, or ambiguous free text) is rejected here
+even if it technically returned a validly-shaped answer, which then falls through to the offline
+keyword heuristic and, failing that, to a clarification question shown to the owner. Every
+accepted value is also independently re-validated against the current question's own allowed
+options/type (`_validate_answer` in `app/adapters/llm.py`) and every generated quote explanation
+is checked against the quote's own figures (`_validate_explanation`) - the model can never
+introduce a price, product or option that didn't already come from `core.engine`.
 
 ## Running the tests
 
@@ -87,8 +94,8 @@ cd frontend && npx playwright test         # 3 end-to-end tests
 ## Deploying (free tier, no credit card)
 
 The backend needs Tesseract OCR and OpenCV's native libs installed on the OS, so it needs a
-Docker-capable host rather than a plain Python buildpack. Ollama is not hosted in production - the
-advisor already falls back to "Offline advisor (rule-based)" automatically when it's unreachable,
+Docker-capable host rather than a plain Python buildpack. `GEMINI_API_KEY` is not set in
+production by default - the advisor already falls back to "Offline advisor (rule-based)" automatically when it's not configured,
 which is exactly the mode it runs in here. Multi-language support is unaffected (it's a static
 table, not LLM-generated); only free-text understanding and the plain-language quote explanation
 lose their optional AI enhancement.
@@ -164,11 +171,12 @@ simulated — those come from the real rules engine and the real OCR/registry ch
   advisor, quote, consent, KYC (live upload + cached specimens), orders, and staff analytics.
 - A React customer journey (advisor → quote → KYC → checkout → tracker) and a staff suite (back
   office, insights, simulator), built with React Router, Framer Motion and Recharts.
-- An optional local GenAI layer on the advisor (`backend/app/adapters/llm.py`, Ollama-backed): free
+- An optional GenAI layer on the advisor (`backend/app/adapters/llm.py`, Gemini-backed): free
   text understanding in English/Hindi/Hinglish/Punjabi, and a plain-language explanation of a quote.
-  Both validate the model's output against the engine's own figures before trusting it, and both
-  fall back automatically - to an offline multilingual keyword parser and a template sentence,
-  respectively - the moment Ollama isn't reachable.
+  Both validate the model's output against the engine's own figures before trusting it, require a
+  self-reported confidence and reject anything the model flags as unsure, and both fall back
+  automatically - to an offline multilingual keyword parser and a template sentence, respectively -
+  the moment `GEMINI_API_KEY` isn't configured or a call fails.
 - A voice input (browser `SpeechRecognition`, en-IN/hi-IN/pa-IN) and "read replies aloud"
   (`speechSynthesis`) on the advisor, with typed text always available as a fallback; a "Simulated
   WhatsApp view" toggle that re-skins the same chat in green/white bubbles with read ticks; and a

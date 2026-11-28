@@ -45,6 +45,19 @@ app.add_middleware(
 @app.on_event("startup")
 def startup():
     init_db()
+    try:
+        # Self-healing fix for a recurring bug: the K01-K12 KYC specimens' address_proof.png
+        # files have a fixed bill date baked in, while core.engine.TODAY tracks the real calendar
+        # date - every day that passes brings them closer to core.kyc's 90-day staleness reject,
+        # which has now silently broken the demo specimens twice. Rewriting is cheap (a no-op once
+        # already fresh) and runs on every boot so this can never recur again without someone
+        # noticing - see scripts/refresh_specimen_address_proofs.py for the full story.
+        from scripts.refresh_specimen_address_proofs import ensure_specimens_fresh
+        ensure_specimens_fresh()
+    except Exception:
+        # Never let a demo-data refresh failure take down the whole API - this only affects the
+        # specimen picker, not a real customer's own uploaded documents.
+        error_logger.exception("specimen auto-refresh failed on startup")
 
 
 @app.exception_handler(Exception)

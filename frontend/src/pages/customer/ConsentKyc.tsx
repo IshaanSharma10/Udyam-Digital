@@ -41,6 +41,29 @@ export default function ConsentKyc() {
   const [specimenPreview, setSpecimenPreview] = useState<KycResult | null>(null);
   const [specimenIsCached, setSpecimenIsCached] = useState(true);
   const [specimenBusy, setSpecimenBusy] = useState(false);
+  // Hidden by default - the specimen picker is a demo/testing convenience (cached fake documents),
+  // not something a real customer or a judge evaluating the live flow should see unprompted. It
+  // persists per browser session only (sessionStorage), same convention as the rest of this app's
+  // ephemeral demo-session state, so a presenter doesn't have to re-enable it on every page visit
+  // mid-demo, but a fresh session always starts with it hidden.
+  const [demoMode, setDemoMode] = useState(() => {
+    try {
+      return sessionStorage.getItem("udyam_demo_mode") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleDemoMode = () => {
+    setDemoMode((prev) => {
+      const next = !prev;
+      try {
+        sessionStorage.setItem("udyam_demo_mode", next ? "1" : "0");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
   const [overallVerdict, setOverallVerdict] = useState<string | null>(state.kycVerdict ?? null);
   const [overallFindings, setOverallFindings] = useState<KycResult["findings"]>([]);
   const [verdictError, setVerdictError] = useState<string | null>(null);
@@ -152,32 +175,40 @@ export default function ConsentKyc() {
         )}
       </div>
 
-      <div className="card" style={{ marginTop: 16, opacity: accepted ? 1 : 0.5, pointerEvents: accepted ? "auto" : "none" }}>
-        <div style={{ fontWeight: 600, marginBottom: 4 }}>Try a specimen (cached results)</div>
-        <div className="row">
-          <select className="field" style={{ maxWidth: 140 }} value={specimenId} onChange={(e) => loadSpecimenPreview(e.target.value)}>
-            {Array.from({ length: 12 }, (_, i) => `K${String(i + 1).padStart(2, "0")}`).map((id) => (
-              <option key={id} value={id}>{id}</option>
-            ))}
-          </select>
-          <button className="btn btn-secondary" onClick={() => loadSpecimenPreview(specimenId)}>Preview cached result</button>
-          <button className="btn btn-secondary" disabled={!accepted || specimenBusy} onClick={rerunSpecimenLive}>
-            {specimenBusy ? "Re-running live..." : "Re-run live"}
-          </button>
-        </div>
-        {specimenPreview && (
-          <div style={{ marginTop: 10 }}>
-            <span className="sim-label" style={{ marginRight: 8 }}>
-              {specimenIsCached ? "Cached result (re-run live)" : "Live result (just re-run)"}
-            </span>
-            <Badge verdict={specimenPreview.verdict} />
-            <ul style={{ fontSize: 13, marginTop: 8 }}>
-              {specimenPreview.findings.filter((f) => f.severity !== "info").map((f, i) => <li key={i}>{f.message}</li>)}
-              {specimenPreview.findings.every((f) => f.severity === "info") && <li>All checks passed.</li>}
-            </ul>
-          </div>
-        )}
+      <div style={{ marginTop: 16 }}>
+        <button className="btn-ghost" style={{ fontSize: 12, padding: "4px 8px" }} onClick={toggleDemoMode}>
+          {demoMode ? "Hide demo tools" : "Demo tools"}
+        </button>
       </div>
+
+      {demoMode && (
+        <div className="card" style={{ marginTop: 12, opacity: accepted ? 1 : 0.5, pointerEvents: accepted ? "auto" : "none" }}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Try a specimen (cached results)</div>
+          <div className="row">
+            <select className="field" style={{ maxWidth: 140 }} value={specimenId} onChange={(e) => loadSpecimenPreview(e.target.value)}>
+              {Array.from({ length: 12 }, (_, i) => `K${String(i + 1).padStart(2, "0")}`).map((id) => (
+                <option key={id} value={id}>{id}</option>
+              ))}
+            </select>
+            <button className="btn btn-secondary" onClick={() => loadSpecimenPreview(specimenId)}>Preview cached result</button>
+            <button className="btn btn-secondary" disabled={!accepted || specimenBusy} onClick={rerunSpecimenLive}>
+              {specimenBusy ? "Re-running live..." : "Re-run live"}
+            </button>
+          </div>
+          {specimenPreview && (
+            <div style={{ marginTop: 10 }}>
+              <span className="sim-label" style={{ marginRight: 8 }}>
+                {specimenIsCached ? "Cached result (re-run live)" : "Live result (just re-run)"}
+              </span>
+              <Badge verdict={specimenPreview.verdict} />
+              <ul style={{ fontSize: 13, marginTop: 8 }}>
+                {specimenPreview.findings.filter((f) => f.severity !== "info").map((f, i) => <li key={i}>{f.message}</li>)}
+                {specimenPreview.findings.every((f) => f.severity === "info") && <li>All checks passed.</li>}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 16, marginTop: 16 }}>
         {SLOTS.map((slot) => {
@@ -266,9 +297,19 @@ export default function ConsentKyc() {
       )}
 
       <div style={{ marginTop: 24 }}>
-        <button className="btn btn-primary" disabled={!overallVerdict} onClick={() => nav("/checkout")}>
+        <button
+          className="btn btn-primary"
+          disabled={!overallVerdict || overallVerdict === "REJECT"}
+          onClick={() => nav("/checkout")}
+        >
           Continue to checkout
         </button>
+        {overallVerdict === "REJECT" && (
+          <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>
+            KYC was rejected - fix the flagged document(s) above (use "Replace") and get a new
+            combined verdict before continuing.
+          </p>
+        )}
       </div>
     </div>
   );

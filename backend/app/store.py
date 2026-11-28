@@ -55,6 +55,15 @@ def init_db():
         conn.execute("ALTER TABLE orders ADD COLUMN pause_reason TEXT")
     if "active_boost_json" not in cols:
         conn.execute("ALTER TABLE orders ADD COLUMN active_boost_json TEXT")
+    if "setup_emi_months" not in cols:
+        conn.execute("ALTER TABLE orders ADD COLUMN setup_emi_months INTEGER NOT NULL DEFAULT 1")
+    if "setup_emi_plan_json" not in cols:
+        conn.execute("ALTER TABLE orders ADD COLUMN setup_emi_plan_json TEXT")
+    if "setup_emi_paid_count" not in cols:
+        conn.execute("ALTER TABLE orders ADD COLUMN setup_emi_paid_count INTEGER NOT NULL DEFAULT 0")
+    if "gstin" not in cols:
+        conn.execute("ALTER TABLE orders ADD COLUMN gstin TEXT")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_orders_gstin ON orders(gstin)")
     conn.commit()
     conn.close()
 

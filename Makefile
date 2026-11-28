@@ -20,7 +20,7 @@ dev:
 	$(MAKE) -j2 dev-backend dev-frontend
 
 dev-backend:
-	cd backend && TODAY=$$(date +%%Y-%%m-%%d) ../$(PY) -m uvicorn app.main:app --reload --port 8000
+	cd backend && ../$(PY) -m uvicorn app.main:app --reload --port 8000
 
 dev-frontend:
 	cd frontend && npm run dev -- --port 5173
@@ -32,7 +32,7 @@ test-backend:
 
 # Starts the backend for the duration of the Playwright run, then stops it.
 test-e2e:
-	cd backend && TODAY=$$(date +%%Y-%%m-%%d) ../$(PY) -m uvicorn app.main:app --port 8000 & echo $$! > .backend.pid
+	cd backend && ../$(PY) -m uvicorn app.main:app --port 8000 & echo $$! > .backend.pid
 	sleep 2
 	cd frontend && npm run build
 	-cd frontend && npx playwright test

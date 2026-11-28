@@ -7,6 +7,15 @@ class AdvisorNextRequest(BaseModel):
     answers: dict = Field(default_factory=dict)
     text: Optional[str] = None
     lang: Optional[str] = "en"
+    # Slot-validation state, round-tripped the same way `answers` already is: how many times the
+    # slot currently pending has failed validation so far, and which slots were skipped after
+    # exhausting their retries (app.services.advisor_slots). Both default empty for a fresh
+    # conversation or a client that predates this feature.
+    slot_attempts: dict = Field(default_factory=dict)
+    skipped_slots: list = Field(default_factory=list)
+    # Set only for a voice-originated answer, when the transcription step reports a confidence
+    # score - omitted/None for typed text. See advisor_slots.evaluate_slot_turn.
+    transcript_confidence: Optional[float] = None
 
 
 class ExplainRequest(BaseModel):
@@ -50,6 +59,8 @@ class OrderRequest(BaseModel):
     quote_id: str
     consent_id: str
     kyc_verdict: str
+    setup_emi_months: int = 1
+    gstin: Optional[str] = None
 
 
 class PauseOrderRequest(BaseModel):
@@ -63,6 +74,10 @@ class CancelOrderRequest(BaseModel):
 
 class DowngradeRequestIn(BaseModel):
     note: str
+
+
+class AddSiteRequest(BaseModel):
+    additional_sites: int = 1
 
 
 class SimulateRequest(BaseModel):
