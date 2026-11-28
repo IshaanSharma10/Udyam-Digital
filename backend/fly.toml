@@ -1,0 +1,22 @@
+# Fly.io config for the backend. Deploy from inside backend/ so the build context matches the
+# Dockerfile's COPY paths (`fly launch` / `fly deploy` run here, not from the repo root).
+# App name must be globally unique - `fly launch` will prompt to change it if taken.
+app = "udyam-digital-api"
+primary_region = "bom"  # Mumbai - closest free region to this app's intended audience
+
+[build]
+
+[env]
+  PORT = "8080"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

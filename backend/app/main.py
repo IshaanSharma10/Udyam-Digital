@@ -29,9 +29,13 @@ if not error_logger.handlers:
     error_logger.addHandler(handler)
     error_logger.setLevel(logging.ERROR)
 
+# ALLOWED_ORIGINS is a comma-separated list (e.g. "https://udyam-digital.vercel.app") - set it in
+# production to the real deployed frontend URL. localhost:5173 (the Vite dev server) is always
+# included so local development keeps working regardless of what's configured.
+_extra_origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=["http://localhost:5173", *_extra_origins],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -1,11 +1,12 @@
 backend/.venv/
 backend/udyam.db
 backend/.backend.pid
-backend/app/llm.log
 backend/.env
 **/__pycache__/
 *.pyc
 .pytest_cache/
+*.log
+*.server.log
 
 frontend/node_modules/
 frontend/dist/

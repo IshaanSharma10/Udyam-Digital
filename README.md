@@ -78,11 +78,53 @@ verdicts never come from the LLM either way.
 ## Running the tests
 
 ```bash
-cd backend && python -m pytest -q          # 43 tests
+cd backend && python -m pytest -q          # 58 tests
 cd frontend && npx playwright test         # 3 end-to-end tests
 ```
 
 `make test` runs both (starts the backend for the duration of the Playwright run).
+
+## Deploying (free tier)
+
+The backend needs Tesseract OCR and OpenCV's native libs installed on the OS, so it needs a
+Docker-capable host rather than a plain Python buildpack. Ollama is not hosted in production - the
+advisor already falls back to "Offline advisor (rule-based)" automatically when it's unreachable,
+which is exactly the mode it runs in here. Multi-language support is unaffected (it's a static
+table, not LLM-generated); only free-text understanding and the plain-language quote explanation
+lose their optional AI enhancement.
+
+**Backend -> [Fly.io](https://fly.io) (free allowance):**
+
+```bash
+# one-time: https://fly.io/docs/flyctl/install/, then:
+fly auth login
+cd backend
+fly launch --no-deploy   # picks up backend/fly.toml; choose a unique app name if prompted
+fly secrets set STAFF_USERNAME=staff STAFF_PASSWORD=<pick-a-real-password>
+fly deploy
+```
+
+Note the deployed URL (`https://<your-app>.fly.dev`).
+
+**Frontend -> [Vercel](https://vercel.com) (free tier):**
+
+```bash
+cd frontend
+npx vercel          # first run links/creates the project
+```
+
+In the Vercel project's dashboard, set the environment variable `VITE_API_BASE` to the Fly.io URL
+above, then redeploy (`npx vercel --prod`) so the build picks it up.
+
+**Then point the backend's CORS at the deployed frontend:**
+
+```bash
+cd backend
+fly secrets set ALLOWED_ORIGINS=https://<your-vercel-app>.vercel.app
+```
+
+Order/consent data is not persisted across restarts on the free tier (no volume is configured) -
+fine for a demo; see `ARCHITECTURE.md` if you later want to add a small free Postgres instead.
 
 ## A 3-minute demo walkthrough
 
