@@ -2,6 +2,7 @@ import { get, post, postForm } from "./client";
 import type {
   AdvisorResponse, Quote, Profile, KycResult, Order, StalledLead, Insights, SimulateResult,
   FullStoryResponse, FullStoryErrorResponse, RetentionOffer, PausedOrderRow, SeasonalBoost,
+  PublicStats,
 } from "./types";
 
 export const advisorNext = (answers: Record<string, unknown>, text?: string, lang?: string) =>
@@ -80,3 +81,5 @@ export const staffSimulate = (rates: Record<string, number>) =>
 
 export const fullStory = (gstin: string) =>
   post<FullStoryResponse | FullStoryErrorResponse>("/api/full-story", { gstin });
+
+export const publicStats = () => get<PublicStats>("/api/public/stats");

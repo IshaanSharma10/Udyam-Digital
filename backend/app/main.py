@@ -16,7 +16,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import advisor, consent, full_story, kyc, orders, quote, staff
+from app.api import advisor, consent, full_story, kyc, orders, public, quote, staff
 from app.services.masking import mask_payload
 from app.store import init_db
 
@@ -102,6 +102,7 @@ app.include_router(kyc.router)
 app.include_router(orders.router)
 app.include_router(staff.router)
 app.include_router(full_story.router)
+app.include_router(public.router)
 
 
 @app.get("/health")

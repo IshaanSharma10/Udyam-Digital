@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useJourney } from "../../journey/JourneyContext";
-import { getQuote, staffInsights } from "../../api/endpoints";
+import { getQuote, publicStats } from "../../api/endpoints";
 import { money } from "../../format";
 import type { Profile, Quote } from "../../api/types";
 
@@ -74,13 +74,12 @@ export default function Start() {
         .then((q) => setQuotes((s) => ({ ...s, [p.label]: q })))
         .catch(() => setQuotes((s) => ({ ...s, [p.label]: null })));
     });
-    staffInsights()
+    publicStats()
       .then((d) => {
-        const funnel = d.funnel;
         setStats([
-          { label: "leads analysed", value: funnel.Lead.toLocaleString() },
-          { label: "activated last quarter", value: funnel.Activated.toLocaleString() },
-          { label: "activation rate", value: `${((funnel.Activated / funnel.Lead) * 100).toFixed(1)}%` },
+          { label: "leads analysed", value: d.leads_analysed.toLocaleString() },
+          { label: "activated last quarter", value: d.activated_last_quarter.toLocaleString() },
+          { label: "activation rate", value: `${d.activation_rate_pct}%` },
           { label: "blended cost / lead", value: money(d.blended_cost_per_lead) },
         ]);
       })

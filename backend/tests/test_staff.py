@@ -47,3 +47,13 @@ def test_staff_routes_require_auth():
     wrong_creds = TestClient(app)
     wrong_creds.auth = (STAFF_USERNAME, "not-the-password")
     assert wrong_creds.get("/api/staff/leads").status_code == 401
+
+
+def test_public_stats_needs_no_auth():
+    # The landing page's vanity stats bar is deliberately public - unlike /api/staff/insights,
+    # it exposes only four aggregate numbers, never the segment/cost/propensity breakdown.
+    unauthenticated = TestClient(app)
+    r = unauthenticated.get("/api/public/stats")
+    assert r.status_code == 200
+    body = r.json()
+    assert {"leads_analysed", "activated_last_quarter", "activation_rate_pct", "blended_cost_per_lead"} == set(body)

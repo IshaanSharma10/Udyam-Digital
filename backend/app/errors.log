@@ -1,1 +1,0 @@
-2026-11-28 10:24:08,834 error_id=157ce7f3 GET /__boom -> ValueError('super secret internal detail: /c/Users/ASU/.ssh/id_rsa')

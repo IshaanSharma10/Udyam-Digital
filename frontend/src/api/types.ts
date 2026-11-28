@@ -134,6 +134,13 @@ export interface RetentionOffer {
   downgrade_offer: { monthly_incl_gst: number; monthly_savings: number; removed_items: string[] } | null;
 }
 
+export interface PublicStats {
+  leads_analysed: number;
+  activated_last_quarter: number;
+  activation_rate_pct: number;
+  blended_cost_per_lead: number;
+}
+
 export interface PausedOrderRow {
   order_id: string;
   template: string;

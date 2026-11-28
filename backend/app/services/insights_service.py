@@ -2,6 +2,21 @@
 from core import insights as I
 
 
+def public_headline_stats():
+    """A narrow, deliberately public subset of get_insights() - just the four vanity numbers the
+    customer-facing landing page shows (not staff-only, so no auth needed), never the full
+    segment/cost/propensity breakdown that's reserved for the staff insights dashboard."""
+    out, _l = I.insights()
+    funnel = out["I1 funnel"]
+    leads, activated = funnel["Lead"], funnel["Activated"]
+    return {
+        "leads_analysed": leads,
+        "activated_last_quarter": activated,
+        "activation_rate_pct": round(activated / leads * 100, 1) if leads else 0.0,
+        "blended_cost_per_lead": out["blended cost per activation"],
+    }
+
+
 def get_insights():
     out, l = I.insights()
     seg_df = out["I4 segments"].reset_index().rename(
