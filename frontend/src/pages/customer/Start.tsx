@@ -68,10 +68,14 @@ export default function Start() {
   const [quotes, setQuotes] = useState<Record<string, Quote | null>>({});
   const [stats, setStats] = useState<PublicStats | null>(null);
   const [navScrolled, setNavScrolled] = useState(false);
+  const [scrollY, setScrollY] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    const onScroll = () => setNavScrolled(window.scrollY > 8);
+    const onScroll = () => {
+      setNavScrolled(window.scrollY > 8);
+      setScrollY(window.scrollY);
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -132,20 +136,34 @@ export default function Start() {
       </nav>
 
       <section className="section hero-section" style={{ paddingBottom: 24 }}>
-        <div className="hero-bg-glow" />
+        <div className="hero-bg-glow" style={{ transform: `translateY(${scrollY * 0.15}px)` }} />
         <div className="container hero-grid">
           <div>
             <motion.h1
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial="hidden"
+              animate="visible"
+              variants={{ visible: { transition: { staggerChildren: 0.045 } } }}
               style={{ fontSize: 44, lineHeight: 1.12, margin: "0 0 14px" }}
             >
-              A connectivity &amp; digital plan, <span className="gradient-text">priced live</span> for your business
+              {[
+                { text: "A" }, { text: "connectivity" }, { text: "&" }, { text: "digital" }, { text: "plan," },
+                { text: "priced live", gradient: true },
+                { text: "for" }, { text: "your" }, { text: "business" },
+              ].map((w, i) => (
+                <motion.span
+                  key={i}
+                  variants={{ hidden: { opacity: 0, y: 14 }, visible: { opacity: 1, y: 0 } }}
+                  className={w.gradient ? "gradient-text" : undefined}
+                  style={{ display: "inline-block", marginRight: "0.28em" }}
+                >
+                  {w.text}
+                </motion.span>
+              ))}
             </motion.h1>
             <motion.p
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.05 }}
+              transition={{ delay: 0.45 }}
               className="muted"
               style={{ fontSize: 17, margin: "0 0 28px", maxWidth: 520 }}
             >
@@ -156,7 +174,7 @@ export default function Start() {
             <motion.button
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.1 }}
+              transition={{ delay: 0.5 }}
               className="btn btn-primary btn-shine"
               style={{ padding: "16px 32px", fontSize: 17, marginBottom: 10 }}
               onClick={() => nav("/full-story")}
@@ -170,7 +188,7 @@ export default function Start() {
             <motion.div
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.15 }}
+              transition={{ delay: 0.55 }}
               className="row"
               style={{ gap: 16 }}
             >
@@ -187,7 +205,7 @@ export default function Start() {
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2, duration: 0.5 }}
+            transition={{ delay: 0.35, duration: 0.5 }}
           >
             <div
               onMouseMove={handleCardMouseMove}
@@ -208,9 +226,20 @@ export default function Start() {
             </div>
           </motion.div>
         </div>
+
+        <motion.button
+          className="scroll-cue"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1 }}
+          onClick={() => document.getElementById("stats")?.scrollIntoView({ behavior: "smooth" })}
+          aria-label="Scroll down"
+        >
+          <span className="scroll-cue-chevron" />
+        </motion.button>
       </section>
 
-      <section className="section-tight">
+      <section className="section-tight" id="stats">
         <div className="container">
           <motion.div
             initial={{ opacity: 0, y: 16 }}
